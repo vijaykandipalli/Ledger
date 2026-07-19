@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Ledger — daily discipline tracker</title>
+<meta name="description" content="A private, ruled-paper style daily habit tracker." />
+<meta name="theme-color" content="#0E0F11" />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,340;9..144,560&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+
+<style>
+:root {
+  --bg: #0E0F11;
+  --surface: #17181B;
+  --line: #2B2C30;
+  --paper: #131417;
+  --ruled-line: #202124;
+  --margin: #5C2624;
+  --ink: #ECE8DE;
+  --mute: #8B8D93;
+  --mute-2: #6D6F75;
+  --mute-3: #4A4C52;
+  --dim: #33353A;
+  --done: #3E8E5B;
+  --done-bright: #4FAE72;
+  --fail: #B23A31;
+  --fail-bright: #D3695F;
+  --gold: #C8973F;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mono { font-family: 'JetBrains Mono', monospace; }
+
+#app {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 28px 18px 48px;
+  min-height: 100vh;
+}
+
+/* header */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 22px;
+}
+.title {
+  font-family: 'Fraunces', serif;
+  font-weight: 560;
+  font-size: 30px;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+.subtitle {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--mute);
+  margin-top: 6px;
+}
+.streak-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 12px;
+}
+.streak-pill span {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+/* today card */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 16px 14px;
+}
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 12px;
+}
+.card-head .label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--mute);
+}
+.card-head .count {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+}
+.progress-track {
+  height: 4px;
+  background: var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--done);
+  transition: width 200ms ease;
+}
+
+.task-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--ruled-line);
+}
+.task-row:last-child { border-bottom: none; }
+.task-icon { flex-shrink: 0; color: var(--mute); display: flex; }
+.task-text { flex: 1; min-width: 0; }
+.task-label {
+  font-size: 14.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.task-label.failed { color: var(--mute); text-decoration: line-through; }
+.task-sub {
+  font-size: 11.5px;
+  color: var(--mute-2);
+  font-family: 'JetBrains Mono', monospace;
+}
+.mark-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  border: 1px solid var(--line);
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+.mark-btn.done-on { border-color: var(--done); background: rgba(62,142,91,0.18); }
+.mark-btn.fail-on { border-color: var(--fail); background: rgba(178,58,49,0.18); }
+
+/* ledger grid */
+.section-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--mute);
+  margin: 24px 0 10px;
+}
+.ledger-grid {
+  position: relative;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background-image: repeating-linear-gradient(to bottom, transparent, transparent 33px, var(--ruled-line) 34px);
+  overflow: hidden;
+}
+.margin-rule {
+  position: absolute;
+  left: 118px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--margin);
+}
+.grid-row {
+  display: flex;
+  height: 34px;
+  align-items: center;
+}
+.grid-header { border-bottom: 1px solid var(--line); }
+.grid-label-col {
+  width: 118px;
+  flex-shrink: 0;
+  padding-left: 12px;
+  font-size: 11.5px;
+  color: var(--mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.grid-date-col {
+  flex: 1;
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--mute-2);
+}
+.grid-date-col.today { color: var(--gold); font-weight: 700; }
+.grid-cell {
+  flex: 1;
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+}
+.grid-cell.done { color: var(--done-bright); }
+.grid-cell.fail { color: var(--fail-bright); }
+.grid-cell.empty { color: var(--dim); font-weight: 400; }
+
+/* manage tasks */
+.manage-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: var(--mute);
+  font-size: 12.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  padding: 8px 2px;
+  cursor: pointer;
+  margin-top: 22px;
+}
+.manage-toggle .chev {
+  margin-left: auto;
+  transition: transform 150ms;
+  display: flex;
+}
+.manage-toggle.open .chev { transform: rotate(180deg); }
+
+.manage-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  margin-top: 6px;
+  display: none;
+}
+.manage-panel.open { display: block; }
+
+.manage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.manage-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.manage-item span { flex: 1; font-size: 13.5px; }
+.icon-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  color: var(--mute);
+}
+.empty-note { font-size: 13px; color: var(--mute-2); }
+
+.manage-inputs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.manage-inputs input {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: var(--ink);
+  font-size: 13px;
+  outline: none;
+  font-family: 'Inter', sans-serif;
+}
+.manage-inputs input:focus { border-color: var(--gold); }
+.manage-inputs input:nth-child(1) { flex: 2; }
+.manage-inputs input:nth-child(2) { flex: 1; }
+
+.add-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  background: var(--gold);
+  color: var(--bg);
+  border: none;
+  border-radius: 8px;
+  padding: 9px 0;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.add-btn:hover { filter: brightness(1.05); }
+
+.footer-note {
+  margin-top: 28px;
+  font-size: 11px;
+  color: var(--mute-3);
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+@media (max-width: 380px) {
+  .grid-label-col { width: 92px; font-size: 10.5px; }
+  .margin-rule { left: 92px; }
+}
+
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+
+<script>
+/* Ledger — daily discipline tracker
+   Vanilla JS, no build step, no dependencies. Data is stored in
+   localStorage on this device only. */
+
+const STORAGE_KEY = "ledger-data-v1";
+
+const ICONS = {
+  wake: '<circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 2.5"/><path d="M5 3 2.5 5.5"/><path d="M19 3l2.5 2.5"/>',
+  lang: '<path d="M4 5h9M7 3v2M6 5c0 4 3 7 7 8M12 5c-1 5-4 8-9 9"/><path d="M15 20l4-9 4 9"/><path d="M16.5 17h5"/>',
+  water: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+  workout: '<path d="M4 8v8M2 10v4M20 8v8M22 10v4M7 12h10"/>',
+  med: '<circle cx="12" cy="12" r="2.5"/><path d="M12 3c1 3 1 5 0 9-1-4-1-6 0-9zM12 21c1-3 1-5 0-9 1 4 1 6 0 9zM3 12c3-1 5-1 9 0-4 1-6 1-9 0zM21 12c-3 1-5 1-9 0 4-1 6-1 9 0z"/>',
+  study: '<path d="M4 6a2 2 0 0 1 2-2h6v16H6a2 2 0 0 0-2 2V6z"/><path d="M20 6a2 2 0 0 0-2-2h-6v16h6a2 2 0 0 1 2 2V6z"/>',
+  dopamine: '<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>',
+  learn: '<path d="M9 3a4 4 0 0 0-4 4v1a3 3 0 0 0-2 3 3 3 0 0 0 2 2.8V15a4 4 0 0 0 4 4"/><path d="M15 3a4 4 0 0 1 4 4v1a3 3 0 0 1 2 3 3 3 0 0 1-2 2.8V15a4 4 0 0 1-4 4"/><path d="M9 3v16M15 3v16"/>',
+  sleep: '<path d="M3 18v-6a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v6"/><path d="M3 18h18M6 12v-1a2 2 0 0 1 2-2h3v3"/>',
+  plan: '<path d="M5 4h11l3 3v13H5z"/><path d="M9 9h7M9 13h7M9 17h4"/>',
+  read: '<path d="M4 5.5C4 4.7 4.7 4 5.5 4H12v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5c0-.8-.7-1.5-1.5-1.5H12v16h6.5a1.5 1.5 0 0 0 1.5-1.5z"/>',
+  custom: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>',
+};
+
+function svg(pathKey, size = 16) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[pathKey] || ICONS.custom}</svg>`;
+}
+function checkSvg(size = 15) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>`;
+}
+function xSvg(size = 15) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+}
+function flameSvg(filled) {
+  return `<svg width="15" height="15" viewBox="0 0 24 24" fill="${filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1 4-4 6-4 10a4 4 0 0 0 8 0c0-1.5-1-2.5-1-2.5.5 2-1 3-1 3 0-3-3-4-2-7.5z"/></svg>`;
+}
+function trashSvg() {
+  return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13"/></svg>`;
+}
+function plusSvg() {
+  return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>`;
+}
+function chevSvg() {
+  return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`;
+}
+function settingsSvg() {
+  return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`;
+}
+
+const DEFAULT_TASKS = [
+  { id: "t1", label: "Wake up early", sub: "6:00 AM", icon: "wake" },
+  { id: "t2", label: "Learn language", sub: "", icon: "lang" },
+  { id: "t3", label: "Water intake", sub: "2L", icon: "water" },
+  { id: "t4", label: "Workout", sub: "20 min", icon: "workout" },
+  { id: "t5", label: "Meditation", sub: "8 min", icon: "med" },
+  { id: "t6", label: "Study", sub: "", icon: "study" },
+  { id: "t7", label: "Stop fake dopamine", sub: "", icon: "dopamine" },
+  { id: "t8", label: "Learn new things", sub: "", icon: "learn" },
+  { id: "t9", label: "Sleep on time", sub: "before 10:30", icon: "sleep" },
+  { id: "t10", label: "Plan next day", sub: "", icon: "plan" },
+  { id: "t11", label: "Read a book", sub: "10 pages", icon: "read" },
+];
+
+function dateKey(d) {
+  const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, "0"), day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+function lastNDates(n) {
+  const out = [];
+  const now = new Date();
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(now);
+    d.setDate(now.getDate() - i);
+    out.push(d);
+  }
+  return out;
+}
+function fmtHeaderDate(d) {
+  return d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+}
+
+// ---- state ----
+let state = { tasks: DEFAULT_TASKS, logs: {} };
+let manageOpen = false;
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed.tasks && parsed.tasks.length) state.tasks = parsed.tasks;
+      if (parsed.logs) state.logs = parsed.logs;
+    }
+  } catch (e) {
+    console.warn("Ledger: could not read saved data, starting fresh.", e);
+  }
+}
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    console.warn("Ledger: could not save data.", e);
+  }
+}
+
+function setMark(taskId, mark) {
+  const today = new Date();
+  const k = dateKey(today);
+  const day = { ...(state.logs[k] || {}) };
+  if (day[taskId] === mark) delete day[taskId];
+  else day[taskId] = mark;
+  state.logs = { ...state.logs, [k]: day };
+  save();
+  render();
+}
+
+function addTask(label, sub) {
+  label = (label || "").trim();
+  if (!label) return;
+  const t = { id: `t${Date.now()}`, label, sub: (sub || "").trim(), icon: "custom" };
+  state.tasks = [...state.tasks, t];
+  save();
+  render();
+}
+
+function removeTask(id) {
+  state.tasks = state.tasks.filter((t) => t.id !== id);
+  save();
+  render();
+}
+
+function computeStreak(today, todayKey) {
+  let streak = 0;
+  const days = lastNDates(90).reverse();
+  for (const d of days) {
+    const k = dateKey(d);
+    const log = state.logs[k];
+    if (!log) { if (k === todayKey) continue; break; }
+    const done = state.tasks.filter((t) => log[t.id] === "done").length;
+    if (state.tasks.length && done >= Math.ceil(state.tasks.length / 2)) streak++;
+    else if (k === todayKey) continue;
+    else break;
+  }
+  return streak;
+}
+
+function render() {
+  const app = document.getElementById("app");
+  const today = new Date();
+  const todayKey = dateKey(today);
+  const todayLog = state.logs[todayKey] || {};
+  const doneCount = state.tasks.filter((t) => todayLog[t.id] === "done").length;
+  const pct = state.tasks.length ? Math.round((doneCount / state.tasks.length) * 100) : 0;
+  const streak = computeStreak(today, todayKey);
+  const weekDates = lastNDates(7);
+
+  app.innerHTML = `
+    <div class="header">
+      <div>
+        <div class="title">Ledger</div>
+        <div class="subtitle">${fmtHeaderDate(today)}</div>
+      </div>
+      <div class="streak-pill">
+        ${flameSvg(streak > 0)}
+        <span>${streak}</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="label">Today</span>
+        <span class="count mono">${doneCount}/${state.tasks.length}</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+      <div class="task-list">
+        ${state.tasks.map((t) => taskRowHTML(t, todayLog[t.id])).join("")}
+      </div>
+    </div>
+
+    <div class="section-label">Past 7 days</div>
+    <div class="ledger-grid">
+      <div class="margin-rule"></div>
+      <div class="grid-row grid-header">
+        <div class="grid-label-col"></div>
+        ${weekDates.map((d) => `<div class="grid-date-col ${dateKey(d) === todayKey ? "today" : ""}">${d.getDate()}</div>`).join("")}
+      </div>
+      ${state.tasks.map((t) => gridRowHTML(t, weekDates, todayKey)).join("")}
+    </div>
+
+    <button class="manage-toggle ${manageOpen ? "open" : ""}" id="manageToggle">
+      ${settingsSvg()} Manage tasks
+      <span class="chev">${chevSvg()}</span>
+    </button>
+    <div class="manage-panel ${manageOpen ? "open" : ""}" id="managePanel">
+      <div class="manage-list">
+        ${state.tasks.length === 0
+          ? `<span class="empty-note">No tasks yet — add one below.</span>`
+          : state.tasks.map((t) => `
+            <div class="manage-item">
+              <span>${escapeHTML(t.label)}${t.sub ? " · " + escapeHTML(t.sub) : ""}</span>
+              <button class="icon-btn" data-remove="${t.id}" aria-label="Remove ${escapeHTML(t.label)}">${trashSvg()}</button>
+            </div>`).join("")}
+      </div>
+      <div class="manage-inputs">
+        <input id="newLabel" type="text" placeholder="New task" />
+        <input id="newSub" type="text" placeholder="detail" />
+      </div>
+      <button class="add-btn" id="addTaskBtn">${plusSvg()} Add task</button>
+    </div>
+
+    <div class="footer-note">saved privately on this device</div>
+  `;
+
+  document.getElementById("manageToggle").addEventListener("click", () => {
+    manageOpen = !manageOpen;
+    render();
+  });
+
+  if (manageOpen) {
+    document.getElementById("addTaskBtn").addEventListener("click", () => {
+      const label = document.getElementById("newLabel").value;
+      const sub = document.getElementById("newSub").value;
+      addTask(label, sub);
+    });
+    app.querySelectorAll("[data-remove]").forEach((btn) => {
+      btn.addEventListener("click", () => removeTask(btn.getAttribute("data-remove")));
+    });
+  }
+
+  app.querySelectorAll("[data-done]").forEach((btn) => {
+    btn.addEventListener("click", () => setMark(btn.getAttribute("data-done"), "done"));
+  });
+  app.querySelectorAll("[data-fail]").forEach((btn) => {
+    btn.addEventListener("click", () => setMark(btn.getAttribute("data-fail"), "fail"));
+  });
+}
+
+function taskRowHTML(t, mark) {
+  return `
+    <div class="task-row">
+      <div class="task-icon">${svg(t.icon)}</div>
+      <div class="task-text">
+        <div class="task-label ${mark === "fail" ? "failed" : ""}">${escapeHTML(t.label)}</div>
+        ${t.sub ? `<div class="task-sub">${escapeHTML(t.sub)}</div>` : ""}
+      </div>
+      <button class="mark-btn ${mark === "done" ? "done-on" : ""}" data-done="${t.id}" aria-label="Mark ${escapeHTML(t.label)} done" style="color:${mark === "done" ? "#4FAE72" : "#4A4C52"}">${checkSvg()}</button>
+      <button class="mark-btn ${mark === "fail" ? "fail-on" : ""}" data-fail="${t.id}" aria-label="Mark ${escapeHTML(t.label)} missed" style="color:${mark === "fail" ? "#D3695F" : "#4A4C52"}">${xSvg()}</button>
+    </div>`;
+}
+
+function gridRowHTML(t, weekDates, todayKey) {
+  return `
+    <div class="grid-row">
+      <div class="grid-label-col">${escapeHTML(t.label)}</div>
+      ${weekDates.map((d) => {
+        const k = dateKey(d);
+        const mark = (state.logs[k] || {})[t.id];
+        const cls = mark === "done" ? "done" : mark === "fail" ? "fail" : "empty";
+        const glyph = mark === "done" ? "✓" : mark === "fail" ? "✗" : "·";
+        return `<div class="grid-cell ${cls}">${glyph}</div>`;
+      }).join("")}
+    </div>`;
+}
+
+function escapeHTML(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ---- init ----
+load();
+render();
+
+</script>
+</body>
+</html>
